@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: riskengine
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+
+  analyzer:
+    build:
+      context: ./analyzer
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql://user:password@postgres:5432/riskengine
+      REDIS_URL: redis://redis:6379
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      ANALYZER_SECRET: ${ANALYZER_SECRET:-secret}
+      REPOS_CLONE_PATH: /tmp/repos
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - /tmp/repos:/tmp/repos
+
+volumes:
+  pgdata:
+  redisdata:

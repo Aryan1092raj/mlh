@@ -1,0 +1,140 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String       @id @default(cuid())
+  githubId      String       @unique
+  login         String
+  email         String?
+  avatarUrl      String?
+  accessToken   String
+  createdAt     DateTime     @default(now())
+  repositories  Repository[]
+}
+
+model Repository {
+  id              String       @id @default(cuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id])
+  githubId        Int          @unique
+  fullName        String
+  name            String
+  language        String?
+  defaultBranch   String       @default("main")
+  webhookId       Int?
+  lastAnalyzedAt  DateTime?
+  createdAt       DateTime     @default(now())
+  analyses        Analysis[]
+}
+
+model Analysis {
+  id            String          @id @default(cuid())
+  repositoryId  String
+  repository    Repository      @relation(fields: [repositoryId], references: [id])
+  commitSha     String
+  commitMessage String?
+  status        AnalysisStatus  @default(PENDING)
+  totalFiles    Int             @default(0)
+  riskScore     Float?
+  startedAt     DateTime        @default(now())
+  completedAt   DateTime?
+  fileAnalyses  FileAnalysis[]
+  report        Report?
+  dependencies  Dependency[]
+}
+
+enum AnalysisStatus {
+  PENDING
+  CLONING
+  ANALYZING
+  AI_PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model FileAnalysis {
+  id                  String    @id @default(cuid())
+  analysisId          String
+  analysis            Analysis  @relation(fields: [analysisId], references: [id])
+  filePath            String
+  language            String?
+
+  // Raw Metrics
+  linesOfCode         Int
+  cyclomaticComplexity Float
+  maxFunctionComplexity Float
+  functionCount       Int
+  hasTests            Boolean
+  testFilePath        String?
+  testCoverage        Float?
+
+  // Git Metrics
+  lastModifiedDate    DateTime
+  daysSinceModified   Int
+  commitCount90d      Int
+  uniqueAuthors       Int
+  primaryAuthor       String?
+  primaryAuthorActive Boolean   @default(true)
+
+  // Coupling
+  importCount         Int
+  importedByCount     Int
+
+  // Flags
+  isEntryPoint        Boolean   @default(false)
+  isAuthRelated       Boolean   @default(false)
+  isPaymentRelated    Boolean   @default(false)
+
+  // Risk Scoring
+  riskScore           Float
+  riskLevel           RiskLevel
+  riskFactors         Json
+
+  // AI Generated
+  businessRiskSummary String?
+  estimatedFixDays    Float?
+  estimatedRevenueLoss String?
+  recommendations     Json?
+}
+
+enum RiskLevel {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model Dependency {
+  id                String    @id @default(cuid())
+  analysisId        String
+  analysis          Analysis  @relation(fields: [analysisId], references: [id])
+  name              String
+  ecosystem         String
+  currentVersion    String
+  latestVersion     String
+  daysBehind        Int
+  cveCount          Int       @default(0)
+  highSeverityCve   Int       @default(0)
+  riskLevel         RiskLevel
+}
+
+model Report {
+  id                String    @id @default(cuid())
+  analysisId        String    @unique
+  analysis          Analysis  @relation(fields: [analysisId], references: [id])
+  executiveSummary  String
+  criticalCount     Int
+  highCount         Int
+  mediumCount       Int
+  lowCount          Int
+  totalRiskScore    Float
+  estimatedTotalDebt String
+  generatedAt       DateTime  @default(now())
+}
